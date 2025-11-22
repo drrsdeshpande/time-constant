@@ -1,0 +1,858 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Respiratory Time Constant Simulator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .slider-thumb::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        .slider-thumb::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            background: #3b82f6;
+            cursor: pointer;
+            border-radius: 50%;
+            border: 2px solid white;
+            box-shadow: 0 0 5px rgba(0,0,0,0.2);
+        }
+        .chart-container {
+            height: 250px;
+        }
+        .model-container {
+            height: 300px;
+        }
+        .mode-btn {
+            transition: all 0.2s ease-in-out;
+        }
+        .mode-btn.active {
+            background-color: #3b82f6;
+            color: white;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+        }
+         .mode-btn:not(.active) {
+            background-color: white;
+            color: #475569;
+        }
+        /* Toggle Switch Styles */
+        .toggle-bg:after {
+            content: '';
+            position: absolute;
+            top: 2px;
+            left: 2px;
+            background: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            transition: 0.3s;
+        }
+        input:checked + .toggle-bg:after {
+            transform: translateX(100%);
+            left: calc(100% - 22px);
+        }
+        input:checked + .toggle-bg {
+            background: #3b82f6;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 flex items-center justify-center min-h-screen p-4">
+
+    <div class="w-full max-w-7xl mx-auto bg-white rounded-2xl shadow-lg p-6 md:p-8">
+        <header class="text-center mb-6 md:mb-8">
+            <h1 class="text-3xl md:text-4xl font-bold text-slate-900">Respiratory Scalar Simulator</h1>
+            <p class="mt-2 text-md md:text-lg text-slate-600">Explore how resistance and compliance affect Pressure, Volume, and Flow.</p>
+        </header>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <!-- Controls Section -->
+            <div class="lg:col-span-1 bg-slate-100 p-6 rounded-xl border border-slate-200">
+                <h2 class="text-xl font-semibold mb-4 text-slate-800">Ventilator Mode</h2>
+                <div class="grid grid-cols-3 gap-2 bg-slate-200 p-1 rounded-lg mb-6">
+                    <button id="vcvBtn" class="mode-btn active py-2 px-4 rounded-md font-semibold focus:outline-none text-sm">Volume Ctrl</button>
+                    <button id="pcvBtn" class="mode-btn py-2 px-4 rounded-md font-semibold focus:outline-none text-sm">Pressure Ctrl</button>
+                    <button id="psvBtn" class="mode-btn py-2 px-4 rounded-md font-semibold focus:outline-none text-sm">Pressure Spt</button>
+                </div>
+
+                <h2 class="text-xl font-semibold mb-4 text-slate-800">Patient Settings</h2>
+                
+                <div class="mb-4">
+                    <label for="resistance" class="block font-medium text-slate-700 mb-2">Airway Resistance (R)</label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" id="resistance" min="5" max="40" value="10" step="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                        <span id="resistanceValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">10 cmH₂O/L/s</span>
+                    </div>
+                </div>
+
+                <div class="mb-6">
+                    <label for="compliance" class="block font-medium text-slate-700 mb-2">Lung Compliance (C)</label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" id="compliance" min="10" max="100" value="50" step="5" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                         <span id="complianceValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">50 mL/cmH₂O</span>
+                    </div>
+                </div>
+                
+                <div class="bg-blue-100 border-l-4 border-blue-500 text-blue-800 p-4 rounded-r-lg mb-6">
+                    <h3 class="font-bold">Time Constant (τ = R × C)</h3>
+                    <p id="timeConstantValue" class="text-2xl font-mono mt-1">0.50 s</p>
+                </div>
+
+                <hr class="my-6 border-slate-300">
+
+                <h2 class="text-xl font-semibold mb-4 text-slate-800">Breath Settings</h2>
+
+                <div class="mb-4">
+                    <label for="peep" class="block font-medium text-slate-700 mb-2">PEEP (cmH₂O)</label>
+                    <div class="flex items-center gap-4">
+                        <input type="range" id="peep" min="0" max="20" value="5" step="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                        <span id="peepValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">5 cmH₂O</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="asynchronyToggle" class="flex items-center justify-between cursor-pointer">
+                        <span class="font-medium text-slate-700">Patient Asynchrony</span>
+                        <div class="relative">
+                            <input type="checkbox" id="asynchronyToggle" class="sr-only">
+                            <div class="toggle-bg block bg-slate-300 w-11 h-6 rounded-full"></div>
+                        </div>
+                    </label>
+                </div>
+                
+                <div id="patientTiSetting" class="mb-4 hidden">
+                    <label for="patientTi" class="block font-medium text-slate-700 mb-2">Patient Neural Ti (s)</label>
+                     <div class="flex items-center gap-4">
+                        <input type="range" id="patientTi" min="0.3" max="3.0" value="0.7" step="0.1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                        <span id="patientTiValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">0.70 s</span>
+                    </div>
+                </div>
+
+                 <!-- Pressure Control/Support Specific Setting -->
+                <div id="pressureControlSetting" class="mb-4 hidden">
+                    <label for="inspPressure" class="block font-medium text-slate-700 mb-2">Inspiratory Pressure (cmH₂O)</label>
+                     <div class="flex items-center gap-4">
+                        <input type="range" id="inspPressure" min="5" max="40" value="15" step="1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                        <span id="inspPressureValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">15 cmH₂O</span>
+                    </div>
+                </div>
+                 <!-- PSV Specific Setting -->
+                <div id="flowTerminationSetting" class="mb-4 hidden">
+                    <label for="flowTermination" class="block font-medium text-slate-700 mb-2">Flow Termination (% of Peak)</label>
+                     <div class="flex items-center gap-4">
+                        <input type="range" id="flowTermination" min="5" max="80" value="25" step="5" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                        <span id="flowTerminationValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">25%</span>
+                    </div>
+                </div>
+
+                <div class="mb-4">
+                    <label for="inspirationTime" class="block font-medium text-slate-700 mb-2">Inspiratory Time (s)</label>
+                    <div class="flex items-center gap-4">
+                         <input type="range" id="inspirationTime" min="0.5" max="5" value="1.0" step="0.1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                         <span id="inspirationTimeValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">1.00 s</span>
+                    </div>
+                </div>
+                 <div class="mb-6">
+                    <label for="expirationTime" class="block font-medium text-slate-700 mb-2">Expiratory Time (s)</label>
+                    <div class="flex items-center gap-4">
+                         <input type="range" id="expirationTime" min="0.5" max="5" value="2.0" step="0.1" class="w-full h-2 bg-slate-200 rounded-lg appearance-none cursor-pointer slider-thumb">
+                         <span id="expirationTimeValue" class="font-semibold text-blue-600 w-24 text-center bg-white py-1 px-2 rounded-md shadow-sm">2.00 s</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Graph Section -->
+            <div id="chartsContainer" class="lg:col-span-2 relative space-y-4">
+                <!-- NEW: Single Compartment Model Animation -->
+                <div class="model-container flex items-center justify-center bg-slate-50 rounded-lg border border-slate-200 overflow-hidden relative">
+                    <div class="absolute top-2 left-3 text-sm font-semibold text-slate-500">Single Compartment Model</div>
+                    <canvas id="lungModelCanvas"></canvas>
+                </div>
+                
+                <div class="chart-container"><canvas id="pressureChart"></canvas></div>
+                <div class="chart-container"><canvas id="volumeChart"></canvas></div>
+                <div class="chart-container"><canvas id="flowChart"></canvas></div>
+                <!-- Time Constant Graph -->
+                <div class="chart-container"><canvas id="tcChart"></canvas></div>
+                
+                <div id="tooltip" class="absolute bg-slate-900 text-white text-xs rounded py-1 px-2 pointer-events-none opacity-0 transition-opacity whitespace-nowrap z-10"></div>
+                <div id="crosshair" class="absolute top-0 bottom-0 w-px bg-red-500 pointer-events-none hidden"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // DOM element references
+        const vcvBtn = document.getElementById('vcvBtn');
+        const pcvBtn = document.getElementById('pcvBtn');
+        const psvBtn = document.getElementById('psvBtn');
+
+        const resistanceSlider = document.getElementById('resistance');
+        const complianceSlider = document.getElementById('compliance');
+        const inspirationTimeSlider = document.getElementById('inspirationTime');
+        const expirationTimeSlider = document.getElementById('expirationTime');
+        const inspPressureSlider = document.getElementById('inspPressure');
+        const flowTerminationSlider = document.getElementById('flowTermination');
+        const asynchronyToggle = document.getElementById('asynchronyToggle');
+        const patientTiSlider = document.getElementById('patientTi');
+        const peepSlider = document.getElementById('peep');
+
+        const pressureControlSetting = document.getElementById('pressureControlSetting');
+        const flowTerminationSetting = document.getElementById('flowTerminationSetting');
+        const patientTiSetting = document.getElementById('patientTiSetting');
+        
+        const resistanceValueSpan = document.getElementById('resistanceValue');
+        const complianceValueSpan = document.getElementById('complianceValue');
+        const timeConstantValueSpan = document.getElementById('timeConstantValue');
+        const inspirationTimeValueSpan = document.getElementById('inspirationTimeValue');
+        const expirationTimeValueSpan = document.getElementById('expirationTimeValue');
+        const inspPressureValueSpan = document.getElementById('inspPressureValue');
+        const flowTerminationValueSpan = document.getElementById('flowTerminationValue');
+        const patientTiValueSpan = document.getElementById('patientTiValue');
+        const peepValueSpan = document.getElementById('peepValue');
+        
+        const chartsContainer = document.getElementById('chartsContainer');
+        const tooltip = document.getElementById('tooltip');
+        const crosshair = document.getElementById('crosshair');
+
+        const pressureCanvas = document.getElementById('pressureChart');
+        const volumeCanvas = document.getElementById('volumeChart');
+        const flowCanvas = document.getElementById('flowChart');
+        const tcCanvas = document.getElementById('tcChart');
+        const lungModelCanvas = document.getElementById('lungModelCanvas'); // NEW
+        
+        const p_ctx = pressureCanvas.getContext('2d');
+        const v_ctx = volumeCanvas.getContext('2d');
+        const f_ctx = flowCanvas.getContext('2d');
+        const tc_ctx = tcCanvas.getContext('2d');
+        const lm_ctx = lungModelCanvas.getContext('2d'); // NEW
+
+        // State variables
+        let ventilationMode = 'VCV';
+        let timeConstant = 0; 
+        let animationFrameId;
+        let elapsed = 0;
+        let lastTimestamp = 0;
+        const TIDAL_VOLUME_ML_VCV = 500;
+        let breathPoints = [];
+        let phaseInfo = [];
+        let totalTime = 0;
+        let maxPressure = 0, minPressure = 0, maxVolume = 0, maxFlow = 0, minFlow = 0;
+        let currentInspirationDuration = 1.0;
+        let currentExpirationDuration = 2.0;
+        
+        const canvases = [
+            { canvas: pressureCanvas, ctx: p_ctx },
+            { canvas: volumeCanvas, ctx: v_ctx },
+            { canvas: flowCanvas, ctx: f_ctx },
+            { canvas: tcCanvas, ctx: tc_ctx },
+            { canvas: lungModelCanvas, ctx: lm_ctx } // NEW
+        ];
+
+        function setupCanvases() {
+            const dpr = window.devicePixelRatio || 1;
+            canvases.forEach(({ canvas, ctx }) => {
+                const rect = canvas.parentElement.getBoundingClientRect();
+                canvas.width = rect.width * dpr;
+                canvas.height = rect.height * dpr;
+                canvas.style.width = `${rect.width}px`;
+                canvas.style.height = `${rect.height}px`;
+                ctx.scale(dpr, dpr);
+            });
+        }
+        
+        function runSimulation() {
+            const R = parseFloat(resistanceSlider.value); // cmH₂O/L/s
+            const C = parseFloat(complianceSlider.value); // mL/cmH₂O
+            const inspirationDuration = parseFloat(inspirationTimeSlider.value);
+            const expirationDuration = parseFloat(expirationTimeSlider.value);
+            const setPressure = parseFloat(inspPressureSlider.value); // cmH2O (above PEEP)
+            const flowTermination = parseFloat(flowTerminationSlider.value);
+            const asynchronyOn = asynchronyToggle.checked;
+            const patientTi = parseFloat(patientTiSlider.value);
+            const peep = parseFloat(peepSlider.value);
+            
+            // Update globals
+            currentInspirationDuration = inspirationDuration;
+            currentExpirationDuration = expirationDuration;
+
+            timeConstant = (R * C) / 1000; // in seconds
+
+            resistanceValueSpan.textContent = `${R} cmH₂O/L/s`;
+            complianceValueSpan.textContent = `${C} mL/cmH₂O`;
+            timeConstantValueSpan.textContent = `${timeConstant.toFixed(2)} s`;
+            inspirationTimeValueSpan.textContent = `${inspirationDuration.toFixed(2)} s`;
+            expirationTimeValueSpan.textContent = `${expirationDuration.toFixed(2)} s`;
+            inspPressureValueSpan.textContent = `${setPressure} cmH₂O`;
+            flowTerminationValueSpan.textContent = `${flowTermination}%`;
+            patientTiValueSpan.textContent = `${patientTi.toFixed(2)} s`;
+            peepValueSpan.textContent = `${peep} cmH₂O`;
+
+            breathPoints = [];
+            phaseInfo = [];
+            let currentTime = 0;
+            let currentVolume = 0; // in mL
+            const timeStep = 0.01;
+            
+            const SIMULATION_DURATION = 9.0; // Run for 9 seconds
+            const TRIGGER_SENSITIVITY = -1.0; // cmH2O (relative to PEEP)
+            const PATIENT_INSP_EFFORT = -5.0; // cmH2O
+            const RISE_TIME = 0.05; // 50ms rise time for VCV flow
+
+            while (currentTime < SIMULATION_DURATION) {
+                const inspStartVolume = currentVolume;
+                let actualInspirationDuration = inspirationDuration;
+                let inspStartTime = currentTime;
+
+                // --- INSPIRATION ---
+                if (ventilationMode === 'VCV') {
+                    const targetVolumeL = TIDAL_VOLUME_ML_VCV / 1000;
+                    const effectiveTi = Math.max(inspirationDuration, RISE_TIME + timeStep);
+                    const peakFlow = targetVolumeL / (effectiveTi - 0.5 * RISE_TIME);
+                    
+                    let currentInspVolume = inspStartVolume;
+
+                    for (let t = 0; t <= effectiveTi; t += timeStep) {
+                        let flow = peakFlow;
+                        if (t < RISE_TIME) flow = (t / RISE_TIME) * peakFlow;
+                        
+                        if (currentInspVolume >= inspStartVolume + TIDAL_VOLUME_ML_VCV) {
+                            flow = 0;
+                            currentInspVolume = inspStartVolume + TIDAL_VOLUME_ML_VCV;
+                        } else {
+                             currentInspVolume += (flow * 1000 * timeStep);
+                        }
+                        
+                        const p_resistive = flow * R;
+                        const p_elastic = currentInspVolume / C;
+                        
+                        let p_expiratory_effort = 0;
+                        if (asynchronyOn && patientTi < effectiveTi && t > patientTi) {
+                            p_expiratory_effort = Math.min(15, 15 * (t - patientTi) / 0.2); 
+                        }
+                        
+                        const pressure = p_resistive + p_elastic + p_expiratory_effort + peep;
+                        breathPoints.push({ time: currentTime + t, volume: currentInspVolume, pressure, flow });
+                        
+                        if (t >= inspirationDuration) break; 
+                    }
+                    actualInspirationDuration = inspirationDuration;
+
+                } else if (ventilationMode === 'PCV') {
+                    let currentInspVolume = inspStartVolume;
+                    for (let t = 0; t <= inspirationDuration; t += timeStep) {
+                        let effectivePressure = setPressure;
+                        const p_alveoli = currentInspVolume / C; 
+                        let flow_t = 0;
+                        let pressure_t = effectivePressure + peep; 
+                        
+                        if (asynchronyOn && patientTi < inspirationDuration && t > patientTi) {
+                            const p_exp_effort = Math.min(15, 15 * (t - patientTi) / 0.2);
+                            flow_t = (effectivePressure - (p_alveoli + p_exp_effort)) / R;
+                            pressure_t = effectivePressure + p_exp_effort + peep;
+                        } else {
+                            flow_t = (effectivePressure - p_alveoli) / R;
+                        }
+                        
+                        currentInspVolume += (flow_t * 1000 * timeStep);
+                        breathPoints.push({ time: currentTime + t, volume: currentInspVolume, pressure: pressure_t, flow: flow_t });
+                    }
+                } else { // PSV
+                    let currentInspVolume = inspStartVolume;
+                    const terminationFlowPercent = flowTermination / 100;
+                    let peakFlowInThisBreath = 0;
+                    let terminated = false;
+                    
+                    for (let t = 0; t <= inspirationDuration; t += timeStep) {
+                        let effectivePressure = setPressure;
+                        const p_alveoli = currentInspVolume / C;
+                        const flow = (effectivePressure - p_alveoli) / R;
+                        
+                        currentInspVolume += (flow * 1000 * timeStep);
+                        
+                        if (flow > peakFlowInThisBreath) peakFlowInThisBreath = flow;
+                        breathPoints.push({ time: currentTime + t, volume: currentInspVolume, pressure: effectivePressure + peep, flow });
+
+                        if (t > timeStep && peakFlowInThisBreath > 0 && flow < (peakFlowInThisBreath * terminationFlowPercent)) {
+                            actualInspirationDuration = t;
+                            terminated = true;
+                            break;
+                        }
+                    }
+                    if (!terminated) actualInspirationDuration = inspirationDuration;
+                }
+                phaseInfo.push({ type: 'insp', startTime: currentTime, duration: actualInspirationDuration });
+                currentTime += actualInspirationDuration;
+                currentVolume = breathPoints.length > 0 ? breathPoints[breathPoints.length-1].volume : 0;
+                
+                // --- EXPIRATION ---
+                const expStartVolume = currentVolume;
+                let actualExpirationDuration = 0;
+                
+                for (let t = 0; t <= expirationDuration; t += timeStep) {
+                    actualExpirationDuration += timeStep;
+                    let vol_at_t = expStartVolume * Math.exp(-t / timeConstant);
+                    const flow = - (expStartVolume / 1000 / timeConstant) * Math.exp(-t / timeConstant);
+                    let p_elastic = vol_at_t / C; 
+                    
+                    let p_patient_insp_effort = 0;
+                    const patient_is_still_inhaling = (currentTime + t) < (inspStartTime + patientTi);
+                    if (asynchronyOn && patient_is_still_inhaling) {
+                        p_patient_insp_effort = PATIENT_INSP_EFFORT;
+                    }
+                    
+                    let pressure = p_elastic + p_patient_insp_effort + peep;
+                    breathPoints.push({ time: currentTime + t, volume: vol_at_t, pressure: pressure, flow });
+
+                    if (p_patient_insp_effort < 0 && pressure < (peep + TRIGGER_SENSITIVITY)) {
+                        break; 
+                    }
+                }
+                
+                phaseInfo.push({ type: 'exp', startTime: currentTime, duration: actualExpirationDuration });
+                currentTime += actualExpirationDuration;
+                currentVolume = breathPoints.length > 0 ? breathPoints[breathPoints.length-1].volume : 0;
+            }
+            totalTime = currentTime;
+
+            minPressure = 0;
+            if (asynchronyOn) { 
+                minPressure = Math.min(0, peep + PATIENT_INSP_EFFORT - 2);
+            }
+            maxPressure = Math.max(...breathPoints.map(p => p.pressure), peep + 20);
+            maxVolume = Math.max(...breathPoints.map(p => p.volume), 1000);
+            maxFlow = Math.max(...breathPoints.map(p => p.flow), 1);
+            minFlow = Math.min(...breathPoints.map(p => p.flow), -1);
+        }
+
+        function startAnimation() {
+            if (animationFrameId) cancelAnimationFrame(animationFrameId);
+            elapsed = 0;
+            lastTimestamp = 0;
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function animate(timestamp) {
+            if (!lastTimestamp) lastTimestamp = timestamp;
+            const deltaTime = (timestamp - lastTimestamp) / 1000;
+            lastTimestamp = timestamp;
+            elapsed += deltaTime;
+            if (totalTime > 0) {
+                 elapsed = elapsed % totalTime;
+            }
+            draw();
+            animationFrameId = requestAnimationFrame(animate);
+        }
+
+        function drawGridAndAxes(ctx, width, height, padding, xMax, yMin, yMax, yLabel) {
+            ctx.clearRect(0, 0, width, height);
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px Inter';
+            ctx.lineWidth = 1;
+            
+            ctx.textAlign = 'right';
+            const gridLines = 5;
+            const yRange = (yMax > yMin) ? (yMax - yMin) : 1; 
+
+            for (let i = 0; i < gridLines; i++) {
+                const val = yMin + (yRange) * (i / (gridLines-1));
+                const y = height - padding - (i/(gridLines-1)) * (height - 2 * padding);
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+                ctx.fillText(val.toFixed(yMax > 10 ? 0 : 1), padding - 8, y + 4);
+            }
+
+            ctx.textAlign = 'center';
+            const xTickCount = Math.floor(totalTime > 0 ? totalTime : 10);
+            for (let i = 0; i <= xTickCount; i++) {
+                const t = i;
+                if(t > xMax) continue;
+                const x = padding + (t / xMax) * (width - 2 * padding);
+                ctx.beginPath();
+                ctx.moveTo(x, padding);
+                ctx.lineTo(x, height - padding);
+                ctx.stroke();
+                if(yLabel.includes("Flow")) ctx.fillText(`${t.toFixed(1)}s`, x, height - padding + 20);
+            }
+            
+            ctx.strokeStyle = '#94a3b8';
+            ctx.beginPath();
+            ctx.moveTo(padding, padding);
+            ctx.lineTo(padding, height - padding + 5);
+            ctx.lineTo(width - padding, height - padding + 5);
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.save();
+            ctx.translate(padding/2 - 15, height/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.textAlign = 'center';
+            ctx.fillText(yLabel, 0, 0);
+            ctx.restore();
+        }
+
+        function drawCurve(ctx, width, height, padding, xScale, yMin, yMax, dataKey, color, displayTime) {
+            const yRange = (yMax > yMin) ? (yMax - yMin) : 1;
+            const yScale = (height - 2 * padding) / yRange;
+            
+            ctx.beginPath();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = 3;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            let firstPoint = true;
+            for (const point of breathPoints) {
+                if (point.time > displayTime) break;
+                const x = padding + point.time * xScale;
+                const y = height - padding - (point[dataKey] - yMin) * yScale;
+                if (firstPoint) {
+                    ctx.moveTo(x, y);
+                    firstPoint = false;
+                } else {
+                    ctx.lineTo(x, y);
+                }
+            }
+            ctx.stroke();
+        }
+
+        function drawTimeConstantMarkers(ctx, width, height, padding, xScale, yMin, yMax, dataKey, phaseInfo) {
+            const yRange = (yMax > yMin) ? (yMax - yMin) : 1;
+            const yScale = (height - 2 * padding) / yRange;
+            
+            const drawMarker = (time, color) => {
+                const point = breathPoints.reduce((prev, curr) => Math.abs(curr.time - time) < Math.abs(prev.time - time) ? curr : prev);
+                if (!point) return;
+
+                const x = padding + point.time * xScale;
+                const y = height - padding - (point[dataKey] - yMin) * yScale;
+                ctx.beginPath();
+                ctx.fillStyle = color;
+                ctx.arc(x, y, 4, 0, 2 * Math.PI);
+                ctx.fill();
+            };
+
+            const markers = [ { tau: 1, color: '#10b981' }, { tau: 2, color: '#f59e0b' }, { tau: 3, color: '#ef4444' } ];
+            if (timeConstant <= 0) return;
+
+            phaseInfo.forEach(phase => {
+                markers.forEach(marker => {
+                    const t_rel = marker.tau * timeConstant;
+                    if (t_rel <= phase.duration) {
+                        const t_abs = phase.startTime + t_rel;
+                        drawMarker(t_abs, marker.color);
+                    }
+                });
+            });
+        }
+
+        function drawTCChart(ctx, width, height, padding) {
+            ctx.clearRect(0, 0, width, height);
+            const yMax = 100;
+            const xMax = 6; 
+            
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.fillStyle = '#64748b';
+            ctx.font = '12px Inter';
+            ctx.lineWidth = 1;
+            
+            for(let i=0; i<=5; i++) {
+                const val = i * 20;
+                const y = height - padding - (val/yMax) * (height - 2*padding);
+                ctx.beginPath();
+                ctx.moveTo(padding, y);
+                ctx.lineTo(width - padding, y);
+                ctx.stroke();
+                ctx.textAlign = 'right';
+                ctx.fillText(val + '%', padding - 8, y + 4);
+            }
+            
+            ctx.textAlign = 'center';
+            for(let i=0; i<=xMax; i++) {
+                const x = padding + (i/xMax) * (width - 2*padding);
+                ctx.beginPath();
+                ctx.moveTo(x, padding);
+                ctx.lineTo(x, height - padding);
+                ctx.stroke();
+                ctx.fillText(i + 'τ', x, height - padding + 20);
+            }
+
+            ctx.fillStyle = '#0f172a';
+            ctx.save();
+            ctx.translate(padding/2 - 15, height/2);
+            ctx.rotate(-Math.PI/2);
+            ctx.textAlign = 'center';
+            ctx.fillText("Equilibration %", 0, 0);
+            ctx.restore();
+
+            const plotCurve = (func, color, label) => {
+                ctx.beginPath();
+                ctx.strokeStyle = color;
+                ctx.lineWidth = 2;
+                for(let xVal=0; xVal<=xMax; xVal+=0.1) {
+                    const yVal = func(xVal) * 100;
+                    const x = padding + (xVal/xMax) * (width - 2*padding);
+                    const y = height - padding - (yVal/yMax) * (height - 2*padding);
+                    if(xVal===0) ctx.moveTo(x, y);
+                    else ctx.lineTo(x, y);
+                }
+                ctx.stroke();
+                const xEnd = padding + (xMax/xMax) * (width - 2*padding);
+                const yEnd = height - padding - (func(xMax)*100/yMax) * (height - 2*padding);
+                ctx.fillStyle = color;
+                ctx.textAlign = 'left';
+                ctx.fillText(label, xEnd - 80, yEnd + (label.includes('Exp') ? -10 : 20));
+            };
+
+            plotCurve(t => 1 - Math.exp(-t), '#3b82f6', 'Inspiration (Rise)');
+            plotCurve(t => Math.exp(-t), '#ef4444', 'Expiration (Decay)');
+
+            if(timeConstant > 0) {
+                const ti_tau = currentInspirationDuration / timeConstant;
+                const te_tau = currentExpirationDuration / timeConstant;
+
+                if(ti_tau <= xMax) {
+                    const yVal_insp = (1 - Math.exp(-ti_tau)) * 100;
+                    const x_insp = padding + (ti_tau/xMax) * (width - 2*padding);
+                    const y_insp = height - padding - (yVal_insp/yMax) * (height - 2*padding);
+                    
+                    ctx.beginPath();
+                    ctx.setLineDash([5, 5]);
+                    ctx.strokeStyle = '#3b82f6';
+                    ctx.moveTo(x_insp, height - padding);
+                    ctx.lineTo(x_insp, y_insp);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    
+                    ctx.fillStyle = '#3b82f6';
+                    ctx.beginPath();
+                    ctx.arc(x_insp, y_insp, 5, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = '#1e3a8a';
+                    ctx.font = 'bold 12px Inter';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`Ti: ${yVal_insp.toFixed(1)}%`, x_insp + 8, y_insp);
+                }
+
+                if(te_tau <= xMax) {
+                    const yVal_exp = (Math.exp(-te_tau)) * 100;
+                    const x_exp = padding + (te_tau/xMax) * (width - 2*padding);
+                    const y_exp = height - padding - (yVal_exp/yMax) * (height - 2*padding);
+                    
+                    ctx.beginPath();
+                    ctx.setLineDash([5, 5]);
+                    ctx.strokeStyle = '#ef4444';
+                    ctx.moveTo(x_exp, height - padding);
+                    ctx.lineTo(x_exp, y_exp);
+                    ctx.stroke();
+                    ctx.setLineDash([]);
+                    
+                    ctx.fillStyle = '#ef4444';
+                    ctx.beginPath();
+                    ctx.arc(x_exp, y_exp, 5, 0, Math.PI*2);
+                    ctx.fill();
+                    ctx.fillStyle = '#991b1b';
+                    ctx.font = 'bold 12px Inter';
+                    ctx.textAlign = 'left';
+                    ctx.fillText(`Te: ${yVal_exp.toFixed(1)}%`, x_exp + 8, y_exp);
+                }
+            }
+        }
+        
+        // NEW: Draw Single Compartment Lung Model
+        function drawLungModel(ctx, width, height) {
+            ctx.clearRect(0, 0, width, height);
+            
+            // Find current data
+            const index = Math.min(Math.floor(elapsed / totalTime * breathPoints.length), breathPoints.length - 1);
+            const currentData = breathPoints[index] || { volume: 0, pressure: 0 };
+            const currentVol = currentData.volume;
+            const currentPress = currentData.pressure;
+            const resistanceVal = parseFloat(resistanceSlider.value);
+
+            const centerX = width / 2;
+            const tubeTopY = 20;
+            const tubeLength = 80;
+            // Tube width inversely proportional to resistance
+            // Min R=5 -> Width 30px, Max R=40 -> Width 8px
+            const tubeWidth = Math.max(8, 30 - (resistanceVal - 5) * 0.6);
+            const balloonCenterY = tubeTopY + tubeLength + 50; 
+            
+            // Draw Tube (Trachea)
+            ctx.fillStyle = '#cbd5e1'; // Slate 300
+            ctx.fillRect(centerX - tubeWidth/2, tubeTopY, tubeWidth, tubeLength);
+            ctx.strokeStyle = '#64748b';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(centerX - tubeWidth/2, tubeTopY, tubeWidth, tubeLength);
+
+            // Draw Balloon (Lung)
+            // Base radius 40px, expansion based on volume. Max Vol ~1000ml -> +60px radius
+            const baseRadius = 40;
+            const expansion = (currentVol / 1000) * 60;
+            const radius = baseRadius + expansion;
+            
+            ctx.beginPath();
+            ctx.arc(centerX, balloonCenterY, radius, 0, Math.PI * 2);
+            
+            // Gradient for balloon to look 3D-ish
+            const gradient = ctx.createRadialGradient(centerX - radius/3, balloonCenterY - radius/3, radius/10, centerX, balloonCenterY, radius);
+            gradient.addColorStop(0, '#bfdbfe'); // Light blue highlight
+            gradient.addColorStop(1, '#3b82f6'); // Blue body
+            
+            ctx.fillStyle = gradient;
+            ctx.fill();
+            ctx.strokeStyle = '#1d4ed8';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Connect tube to balloon smoothly
+            ctx.beginPath();
+            ctx.moveTo(centerX - tubeWidth/2, tubeTopY + tubeLength);
+            ctx.quadraticCurveTo(centerX - tubeWidth/2, balloonCenterY - radius + 5, centerX - radius * 0.2, balloonCenterY - radius * 0.9);
+            ctx.stroke();
+
+            // Live Text Overlay
+            ctx.fillStyle = '#1e293b';
+            ctx.font = 'bold 16px Inter';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Vol: ${Math.round(currentVol)} mL`, centerX, height - 40);
+            ctx.font = '14px Inter';
+            ctx.fillStyle = '#475569';
+            ctx.fillText(`Press: ${Math.round(currentPress)} cmH₂O`, centerX, height - 20);
+        }
+
+        function draw() {
+            if(totalTime <= 0) return;
+            const padding = 50;
+            
+            canvases.forEach(({ canvas }) => {
+                const width = canvas.clientWidth;
+                const height = canvas.clientHeight;
+                const xScale = (width - 2 * padding) / totalTime;
+                
+                if (canvas.id === 'pressureChart') {
+                    drawGridAndAxes(p_ctx, width, height, padding, totalTime, minPressure, maxPressure, 'Pressure (cmH₂O)');
+                    drawCurve(p_ctx, width, height, padding, xScale, minPressure, maxPressure, 'pressure', '#ef4444', elapsed);
+                    drawTimeConstantMarkers(p_ctx, width, height, padding, xScale, minPressure, maxPressure, 'pressure', phaseInfo);
+                } else if (canvas.id === 'volumeChart') {
+                    drawGridAndAxes(v_ctx, width, height, padding, totalTime, 0, maxVolume, 'Volume (mL)');
+                    drawCurve(v_ctx, width, height, padding, xScale, 0, maxVolume, 'volume', '#3b82f6', elapsed);
+                    drawTimeConstantMarkers(v_ctx, width, height, padding, xScale, 0, maxVolume, 'volume', phaseInfo);
+                } else if (canvas.id === 'flowChart') {
+                    drawGridAndAxes(f_ctx, width, height, padding, totalTime, minFlow, maxFlow, 'Flow (L/s)');
+                    drawCurve(f_ctx, width, height, padding, xScale, minFlow, maxFlow, 'flow', '#22c55e', elapsed);
+                    drawTimeConstantMarkers(f_ctx, width, height, padding, xScale, minFlow, maxFlow, 'flow', phaseInfo);
+                } else if (canvas.id === 'tcChart') {
+                     drawTCChart(tc_ctx, width, height, padding);
+                } else if (canvas.id === 'lungModelCanvas') { // NEW
+                     drawLungModel(lm_ctx, width, height);
+                }
+            });
+        }
+        
+        function handleInputChange() {
+            runSimulation();
+            startAnimation();
+        }
+
+        function setVentilationMode(mode) {
+            ventilationMode = mode;
+            vcvBtn.classList.toggle('active', mode === 'VCV');
+            pcvBtn.classList.toggle('active', mode === 'PCV');
+            psvBtn.classList.toggle('active', mode === 'PSV');
+            
+            pressureControlSetting.classList.toggle('hidden', mode === 'VCV');
+            flowTerminationSetting.classList.toggle('hidden', mode !== 'PSV');
+            
+            document.querySelector('label[for="inspirationTime"]').textContent = mode === 'PSV' ? 'Max Inspiratory Time (s)' : 'Inspiratory Time (s)';
+
+            handleInputChange();
+        }
+
+        vcvBtn.addEventListener('click', () => setVentilationMode('VCV'));
+        pcvBtn.addEventListener('click', () => setVentilationMode('PCV'));
+        psvBtn.addEventListener('click', () => setVentilationMode('PSV'));
+        
+        [resistanceSlider, complianceSlider, inspirationTimeSlider, expirationTimeSlider, inspPressureSlider, flowTerminationSlider, patientTiSlider, peepSlider].forEach(slider => {
+            slider.addEventListener('input', handleInputChange);
+        });
+        
+        asynchronyToggle.addEventListener('change', () => {
+            patientTiSetting.classList.toggle('hidden', !asynchronyToggle.checked);
+            handleInputChange();
+        });
+
+        window.addEventListener('resize', () => {
+            setupCanvases();
+            handleInputChange();
+        });
+        
+        chartsContainer.addEventListener('mousemove', (event) => {
+            const rect = chartsContainer.getBoundingClientRect();
+            const mouseX = event.clientX - rect.left;
+            const padding = 50;
+            const width = pressureCanvas.clientWidth;
+
+            if (mouseX < padding || mouseX > width - padding || breathPoints.length === 0) {
+                crosshair.style.display = 'none';
+                tooltip.style.opacity = '0';
+                return;
+            }
+            
+            // Only show crosshair on top 3 charts
+            if (event.target.id === 'tcChart' || event.target.id === 'lungModelCanvas') return;
+
+            crosshair.style.display = 'block';
+            crosshair.style.left = `${mouseX}px`;
+            
+            const xScale = (width - 2 * padding) / totalTime;
+            const timeAtMouse = (mouseX - padding) / xScale;
+            
+            const closestPoint = breathPoints.reduce((prev, curr) => 
+                Math.abs(curr.time - timeAtMouse) < Math.abs(prev.time - timeAtMouse) ? curr : prev
+            );
+            
+            if(closestPoint) {
+                tooltip.style.opacity = '1';
+                let tooltipX = mouseX + 15;
+                let tooltipY = event.clientY - rect.top;
+
+                if (tooltipX + tooltip.offsetWidth > rect.width) {
+                    tooltipX = mouseX - tooltip.offsetWidth - 15;
+                }
+                
+                tooltip.style.left = `${tooltipX}px`;
+                tooltip.style.top = `${tooltipY}px`;
+                tooltip.innerHTML = `Time: ${closestPoint.time.toFixed(2)}s<br>
+                                     Pressure: ${closestPoint.pressure.toFixed(1)} cmH₂O<br>
+                                     Volume: ${closestPoint.volume.toFixed(0)} mL<br>
+                                     Flow: ${closestPoint.flow.toFixed(2)} L/s`;
+            }
+        });
+
+        chartsContainer.addEventListener('mouseleave', () => {
+             tooltip.style.opacity = '0';
+             crosshair.style.display = 'none';
+        });
+
+        // Initial setup
+        setupCanvases();
+        setVentilationMode('VCV');
+
+    </script>
+</body>
+</html>
